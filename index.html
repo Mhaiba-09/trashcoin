@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TrashCoin — Lycée Les Méharées</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --green:#1A8A5A;--green-light:#E8F7F0;--accent:#F4B942;--accent-light:#FFF8E7;
+  --bg:#F4F6F5;--white:#fff;--text:#1C2E24;--text-mid:#4A6355;--text-light:#8FA99A;
+  --border:#D4E8DC;--danger:#E05252;--danger-light:#FEF0F0;
+  --info:#3B82F6;--info-light:#EFF6FF;--orange:#F97316;--purple:#8B5CF6;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+h1,h2,h3,.logo{font-family:'Syne',sans-serif}
+
+/* SPLASH */
+#splash{position:fixed;inset:0;background:var(--green);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1000;transition:opacity .5s}
+#splash.hide{opacity:0;pointer-events:none}
+#splash .icon{font-size:64px;animation:bounce .8s ease}
+#splash h1{color:#fff;font-size:40px;font-weight:800;margin-top:16px}
+#splash p{color:rgba(255,255,255,.75);margin-top:8px;font-size:15px}
+@keyframes bounce{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+
+/* LOGIN */
+#login-screen{display:none;min-height:100vh;align-items:center;justify-content:center;padding:20px}
+#login-screen.active{display:flex}
+.login-box{background:var(--white);border-radius:24px;padding:40px 32px;width:100%;max-width:400px;box-shadow:0 4px 40px rgba(0,0,0,.08)}
+.login-logo{text-align:center;margin-bottom:32px}
+.login-logo .emoji{font-size:52px}
+.login-logo h1{font-size:32px;font-weight:800;color:var(--text);margin-top:8px}
+.login-logo p{color:var(--text-mid);font-size:15px;margin-top:4px}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:13px;font-weight:600;color:var(--text-mid);margin-bottom:6px}
+.form-group input{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:15px;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);outline:none;transition:border .2s}
+.form-group input:focus{border-color:var(--green)}
+.remember{display:flex;align-items:center;gap:8px;margin:12px 0;cursor:pointer}
+.remember input[type=checkbox]{accent-color:var(--green);width:16px;height:16px}
+.remember span{font-size:13px;color:var(--text-mid)}
+.btn-primary{width:100%;padding:14px;background:var(--green);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;font-family:'Syne',sans-serif;cursor:pointer;transition:opacity .2s,transform .1s}
+.btn-primary:hover{opacity:.92}
+.btn-primary:active{transform:scale(.98)}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed}
+.error-msg{color:var(--danger);font-size:13px;margin-top:10px;text-align:center}
+
+/* SETUP PIN */
+#setup-screen{display:none;min-height:100vh;align-items:center;justify-content:center;padding:20px}
+#setup-screen.active{display:flex}
+.setup-box{background:var(--white);border-radius:24px;padding:32px;width:100%;max-width:440px}
+.setup-box .emoji-big{font-size:44px;text-align:center;display:block;margin-bottom:12px}
+.setup-box h2{font-size:22px;font-weight:800;text-align:center;margin-bottom:20px}
+.default-pin-box{background:var(--green-light);border:2px dashed var(--green);border-radius:12px;padding:16px;text-align:center;margin-bottom:20px}
+.default-pin-box p{font-size:13px;color:var(--text-mid)}
+.default-pin-box .pin-val{font-size:24px;font-weight:800;color:var(--green);margin:6px 0}
+
+/* MAIN APP */
+#main-screen{display:none;min-height:100vh;flex-direction:column}
+#main-screen.active{display:flex}
+.app-body{flex:1;overflow-y:auto;padding-bottom:80px}
+.tab-content{display:none;padding:20px}
+.tab-content.active{display:block}
+
+/* TAB BAR */
+.tab-bar{position:fixed;bottom:0;left:0;right:0;background:var(--white);border-top:1px solid var(--border);display:flex;padding:10px 0 calc(10px + env(safe-area-inset-bottom));z-index:100}
+.tab-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;border:none;background:none;padding:4px;position:relative}
+.tab-btn .tab-icon{font-size:22px;transition:transform .2s}
+.tab-btn .tab-label{font-size:11px;color:var(--text-light);font-weight:600}
+.tab-btn.active .tab-label{color:var(--green);font-weight:700}
+.tab-btn.active .tab-icon{transform:scale(1.2)}
+.tab-dot{position:absolute;bottom:0;width:4px;height:4px;border-radius:2px;background:var(--green)}
+
+/* CARDS */
+.card{background:var(--white);border-radius:18px;padding:16px;margin-bottom:14px;border:1px solid var(--border)}
+.card-title{font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;font-family:'Syne',sans-serif}
+
+/* HOME */
+.home-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.greeting{font-size:24px;font-weight:800;font-family:'Syne',sans-serif}
+.sub-greeting{font-size:14px;color:var(--text-mid);margin-top:2px}
+.avatar-bubble{width:50px;height:50px;border-radius:16px;background:var(--green-light);display:flex;align-items:center;justify-content:center;font-size:26px}
+.hero-card{background:var(--green);border-radius:22px;padding:24px;margin-bottom:16px;text-align:center}
+.hero-label{color:rgba(255,255,255,.9);font-size:14px;font-weight:600}
+.hero-points{color:#fff;font-size:52px;font-weight:800;font-family:'Syne',sans-serif;margin:8px 0;line-height:1}
+.hero-rank{color:rgba(255,255,255,.8);font-size:13px}
+.stats-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.stat-mini{background:var(--white);border-radius:14px;padding:14px;text-align:center;border:1px solid var(--border)}
+.stat-val{font-size:22px;font-weight:800;font-family:'Syne',sans-serif}
+.stat-lbl{font-size:11px;color:var(--text-light);margin-top:2px}
+.sensor-chip{display:inline-flex;align-items:center;gap:4px;background:var(--green-light);border-radius:6px;padding:4px 10px;font-size:11px;font-weight:600;color:var(--green);margin-right:6px;margin-top:8px}
+.active-dot{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;box-shadow:0 0 6px var(--green);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.eco-fact{font-size:13px;color:var(--text-mid);line-height:1.6}
+.eco-fact-icon{font-size:28px;margin-bottom:8px;display:block}
+.page-dots{display:flex;justify-content:center;gap:4px;margin-top:12px}
+.page-dot{width:6px;height:6px;border-radius:3px;background:var(--border);transition:background .3s}
+.page-dot.active{background:var(--green)}
+.streak-dots{display:flex;justify-content:space-between;margin-top:10px}
+.streak-dot-wrap{display:flex;flex-direction:column;align-items:center;gap:3px}
+.streak-dot{width:26px;height:26px;border-radius:8px;background:var(--border)}
+.streak-dot.filled{background:var(--accent)}
+.streak-dot-label{font-size:9px;color:var(--text-light)}
+
+/* SCAN */
+.screen-title{font-size:28px;font-weight:800;font-family:'Syne',sans-serif;margin-bottom:4px}
+.screen-sub{font-size:14px;color:var(--text-light);margin-bottom:20px}
+.rfid-card{width:100%;height:210px;border-radius:18px;padding:22px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.2)}
+.rfid-card .app-name{color:#fff;font-size:16px;font-weight:800;letter-spacing:1px;font-family:'Syne',sans-serif}
+.rfid-card .school-name{color:rgba(255,255,255,.65);font-size:10px;margin-top:2px}
+.rfid-chip{width:42px;height:32px;background:#D4AF37;border-radius:6px;display:flex;flex-direction:column;justify-content:space-around;padding:5px}
+.chip-line{height:2px;background:rgba(0,0,0,.3);border-radius:1px}
+.rfid-bottom{display:flex;justify-content:space-between;align-items:flex-end}
+.rfid-name{color:#fff;font-size:15px;font-weight:700}
+.rfid-class{color:rgba(255,255,255,.7);font-size:11px;margin-top:2px}
+.rfid-pts-badge{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:8px;text-align:center;min-width:50px}
+.rfid-pts-val{color:#fff;font-size:18px;font-weight:800;font-family:'Syne',sans-serif}
+.rfid-pts-lbl{color:rgba(255,255,255,.7);font-size:10px}
+.rfid-id{color:rgba(255,255,255,.55);font-size:10px;letter-spacing:3px}
+.nfc-rings{position:absolute;right:18px;top:50%;transform:translateY(-50%)}
+.nfc-ring{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.2);transform:translate(-50%,-50%)}
+.scan-area{width:100%;min-height:220px;border-radius:20px;background:var(--white);border:3px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;margin:16px 0;transition:border-color .3s}
+.scan-area.success{border-color:var(--green)}
+.scan-area.error{border-color:var(--danger)}
+.scan-area.waiting{border-color:var(--accent)}
+.big-btn-icon{font-size:48px;margin-bottom:8px}
+.big-btn-text{font-size:20px;font-weight:700;color:var(--green);font-family:'Syne',sans-serif}
+.big-btn-sub{font-size:12px;color:var(--text-light);margin-top:4px}
+.scan-spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite;margin-bottom:16px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.scan-msg{font-size:15px;font-weight:600;color:var(--text-mid);text-align:center;line-height:1.5}
+.btn-accent{padding:12px 20px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;font-family:'Syne',sans-serif;cursor:pointer;margin-top:16px;width:100%;max-width:300px}
+.btn-cancel{background:none;border:none;color:var(--danger);font-size:13px;font-weight:700;cursor:pointer;margin-top:12px;font-family:'DM Sans',sans-serif}
+.result-icon{font-size:50px;margin-bottom:10px}
+.result-msg{font-size:16px;font-weight:700;text-align:center}
+.result-sub{font-size:13px;color:var(--text-mid);margin-top:6px}
+
+/* LEADERBOARD */
+.tab-switch{display:flex;background:var(--bg);border-radius:12px;padding:4px;border:1px solid var(--border);margin-bottom:16px}
+.switch-btn{flex:1;padding:10px;text-align:center;border-radius:9px;border:none;background:none;font-size:13px;font-weight:600;color:var(--text-light);cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s}
+.switch-btn.active{background:var(--white);color:var(--green);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:8px;margin-bottom:16px}
+.podium-item{display:flex;flex-direction:column;align-items:center;flex:1}
+.podium-name{font-size:11px;font-weight:700;text-align:center;margin-top:4px;padding:0 2px}
+.podium-pts{font-size:12px;color:var(--text-mid);margin-bottom:4px}
+.podium-block{width:100%;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.leader-row{display:flex;align-items:center;background:var(--white);border-radius:12px;padding:12px;border:1px solid var(--border);margin-bottom:8px}
+.leader-row.me{border-color:var(--green);background:var(--green-light)}
+.rank-circle{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;margin-right:10px;flex-shrink:0;font-weight:700;font-size:14px}
+.leader-info{flex:1}
+.leader-name{font-size:14px;font-weight:700}
+.leader-streak{font-size:12px;color:var(--text-light)}
+.leader-pts{font-size:18px;font-weight:800;color:var(--green);font-family:'Syne',sans-serif}
+.leader-pts-label{font-size:11px;color:var(--text-light)}
+.section-title{font-size:12px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.8px;margin:16px 0 8px}
+
+/* PROFILE */
+.profile-avatar{width:70px;height:70px;border-radius:20px;background:var(--green-light);display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 12px}
+.profile-name{font-size:20px;font-weight:800;text-align:center;font-family:'Syne',sans-serif}
+.profile-class{color:var(--text-mid);font-size:14px;text-align:center;margin-top:2px}
+.stat-pills{display:flex;justify-content:center;gap:12px;margin-top:16px}
+.stat-pill{border-radius:12px;padding:10px 16px;text-align:center}
+.stat-pill-val{font-size:20px;font-weight:800;font-family:'Syne',sans-serif}
+.stat-pill-lbl{font-size:11px;font-weight:600;margin-top:2px;opacity:.75}
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+.setting-left{display:flex;align-items:center;gap:12px;flex:1}
+.setting-icon{font-size:20px}
+.setting-label{font-size:14px;font-weight:600}
+.setting-desc{font-size:12px;color:var(--text-light);margin-top:1px}
+.divider{height:1px;background:var(--border);margin:2px 0}
+.toggle{position:relative;width:44px;height:24px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:#ccc;border-radius:24px;transition:.3s}
+.toggle-slider:before{content:'';position:absolute;width:18px;height:18px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.3s}
+.toggle input:checked+.toggle-slider{background:var(--green)}
+.toggle input:checked+.toggle-slider:before{transform:translateX(20px)}
+.btn-danger{width:100%;padding:14px;background:var(--danger-light);color:var(--danger);border:none;border-radius:10px;font-size:15px;font-weight:700;font-family:'Syne',sans-serif;cursor:pointer;margin-top:8px}
+.reward-row{display:flex;align-items:center;gap:12px;padding:4px 0}
+.reward-icon{font-size:24px}
+.reward-info{flex:1}
+.reward-title{font-size:15px;font-weight:600}
+.reward-sub{font-size:12px;color:var(--text-light)}
+.reward-badge{background:var(--green-light);color:var(--green);font-weight:700;font-size:12px;padding:4px 10px;border-radius:8px}
+
+/* TOAST */
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-80px);background:var(--text);color:#fff;padding:12px 20px;border-radius:12px;font-size:14px;font-weight:600;z-index:9999;transition:transform .3s;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.success{background:var(--green)}
+.toast.error{background:var(--danger)}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="icon">♻️</div>
+  <h1>TrashCoin</h1>
+  <p>Lycée Les Méharées</p>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="emoji">♻️</div>
+      <h1>TrashCoin</h1>
+      <p>Connexion Élève</p>
+    </div>
+    <div class="form-group">
+      <label>Nom d'utilisateur</label>
+      <input type="text" id="login-username" placeholder="ex: abeidy" autocapitalize="none" autocomplete="username">
+    </div>
+    <div class="form-group">
+      <label>Code PIN</label>
+      <input type="password" id="login-pin" placeholder="••••" inputmode="numeric" maxlength="10">
+    </div>
+    <label class="remember">
+      <input type="checkbox" id="remember-me">
+      <span>Se souvenir de moi</span>
+    </label>
+    <div class="error-msg" id="login-error"></div>
+    <button class="btn-primary" id="login-btn" onclick="doLogin()">Se connecter</button>
+  </div>
+</div>
+
+<!-- SETUP PIN -->
+<div id="setup-screen">
+  <div class="setup-box">
+    <span class="emoji-big">📢</span>
+    <h2>Bienvenue, <span id="setup-firstname"></span> !</h2>
+    <div class="default-pin-box">
+      <p>Ton code par défaut est :</p>
+      <div class="pin-val" id="setup-default-pin"></div>
+      <p style="font-size:12px;color:var(--text-light);margin-top:4px">Tu peux le garder ou le changer ci-dessous</p>
+    </div>
+    <div class="form-group">
+      <label>Nouveau code (4 chiffres)</label>
+      <input type="password" id="setup-new-pin" placeholder="ex: 1234" inputmode="numeric" maxlength="4">
+    </div>
+    <div class="form-group">
+      <label>Confirmer le code</label>
+      <input type="password" id="setup-confirm-pin" placeholder="••••" inputmode="numeric" maxlength="4">
+    </div>
+    <div class="error-msg" id="setup-error"></div>
+    <button class="btn-primary" onclick="doSetupPin()">Valider mon code</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="main-screen">
+  <div class="app-body">
+    <!-- HOME TAB -->
+    <div class="tab-content active" id="tab-home">
+      <div class="home-header">
+        <div>
+          <div class="greeting">Bonjour, <span id="home-firstname"></span> 👋</div>
+          <div class="sub-greeting" id="home-class"></div>
+        </div>
+        <div class="avatar-bubble">🎓</div>
+      </div>
+      <div class="hero-card">
+        <div class="hero-label">Mes Points 🪙</div>
+        <div class="hero-points" id="home-points">0</div>
+        <div class="hero-rank" id="home-rank">Classement : #—</div>
+      </div>
+      <!-- Streak -->
+      <div class="card" id="streak-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div>
+            <div class="card-title" id="streak-title">💧 Série du jour</div>
+            <div style="color:var(--text-mid);font-size:12px;margin-top:2px" id="streak-label">Commence !</div>
+          </div>
+          <div style="text-align:center">
+            <div style="font-size:32px;font-weight:800;color:var(--accent);font-family:'Syne',sans-serif" id="streak-count">0</div>
+            <div style="font-size:11px;color:var(--text-light)">jours</div>
+          </div>
+        </div>
+        <div class="streak-dots" id="streak-dots"></div>
+      </div>
+      <!-- Sensor -->
+      <div class="card" style="background:var(--green-light);border-color:rgba(26,138,90,.25)">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="active-dot"></span>
+              <div class="card-title" style="color:var(--green);margin-bottom:0">Capteur Actif</div>
+            </div>
+            <div style="color:var(--text-mid);font-size:12px;margin-top:4px">PIR + Ultrason en ligne · Anti-triche ON</div>
+          </div>
+          <div style="font-size:28px">🤖</div>
+        </div>
+        <div style="margin-top:12px">
+          <span class="sensor-chip">📡 PIR</span>
+          <span class="sensor-chip">📏 Ultrason</span>
+          <span class="sensor-chip">🛡️ Anti-triche</span>
+        </div>
+      </div>
+      <!-- Eco fact -->
+      <div class="card" id="eco-fact-card">
+        <div class="card-title" id="eco-fact-title" style="color:var(--green)">💡 Le savais-tu ?</div>
+        <span class="eco-fact-icon" id="eco-icon">🌍</span>
+        <div class="eco-fact" id="eco-text"></div>
+        <div class="page-dots" id="eco-dots"></div>
+      </div>
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-mini">
+          <div class="stat-val" style="color:var(--green)" id="home-deposits">0</div>
+          <div class="stat-lbl">Dépôts total</div>
+        </div>
+        <div class="stat-mini">
+          <div class="stat-val" style="color:var(--purple)" id="home-co2">0 kg</div>
+          <div class="stat-lbl">CO₂ évité</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCAN TAB -->
+    <div class="tab-content" id="tab-scan">
+      <div class="screen-title">Ma Carte RFID</div>
+      <div class="screen-sub">Scanne ta carte pour déposer un déchet</div>
+      <div class="rfid-card" id="rfid-card-display" style="background:#1A8A5A;margin-bottom:16px">
+        <div class="nfc-rings">
+          <div class="nfc-ring" style="width:80px;height:80px;margin-left:-40px;margin-top:-40px"></div>
+          <div class="nfc-ring" style="width:55px;height:55px;margin-left:-27px;margin-top:-27px;opacity:.3"></div>
+          <div class="nfc-ring" style="width:30px;height:30px;margin-left:-15px;margin-top:-15px;opacity:.4"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <div class="app-name">TrashCoin</div>
+            <div class="school-name">Lycée Les Méharées</div>
+          </div>
+          <div style="font-size:28px" id="card-emoji">♻️</div>
+        </div>
+        <div class="rfid-chip">
+          <div class="chip-line"></div>
+          <div class="chip-line"></div>
+          <div class="chip-line"></div>
+        </div>
+        <div class="rfid-id" id="card-id">ID 00</div>
+        <div class="rfid-bottom">
+          <div>
+            <div class="rfid-name" id="card-name">—</div>
+            <div class="rfid-class" id="card-class">—</div>
+          </div>
+          <div class="rfid-pts-badge">
+            <div class="rfid-pts-val" id="card-pts">0</div>
+            <div class="rfid-pts-lbl">pts</div>
+          </div>
+        </div>
+      </div>
+      <!-- Scan area -->
+      <div class="scan-area" id="scan-area">
+        <div id="scan-state-idle">
+          <div class="big-btn-icon">📡</div>
+          <div class="big-btn-text">COMMENCER LE DÉPÔT</div>
+          <div class="big-btn-sub">Préparez votre déchet</div>
+        </div>
+        <div id="scan-state-waiting" style="display:none;flex-direction:column;align-items:center">
+          <div class="scan-spinner"></div>
+          <div class="scan-msg" id="scan-msg-waiting">Approchez votre téléphone du capteur... 📡</div>
+          <button class="btn-accent" onclick="handleSensorDetected()">📶 Rapprocher du capteur</button>
+          <button class="btn-cancel" onclick="cancelScan()">Annuler</button>
+        </div>
+        <div id="scan-state-scanning" style="display:none;flex-direction:column;align-items:center">
+          <div class="scan-spinner" style="border-top-color:var(--green)"></div>
+          <div class="scan-msg" id="scan-msg-scanning">Analyse en cours...</div>
+        </div>
+        <div id="scan-state-result" style="display:none;flex-direction:column;align-items:center">
+          <div class="result-icon" id="result-icon">🎉</div>
+          <div class="result-msg" id="result-msg"></div>
+          <div class="result-sub" id="result-sub"></div>
+        </div>
+      </div>
+      <button class="btn-primary" id="scan-start-btn" onclick="initiateScan()" style="display:block">Déposer un déchet</button>
+    </div>
+
+    <!-- LEADERBOARD TAB -->
+    <div class="tab-content" id="tab-leaderboard">
+      <div class="screen-title">🏆 Classement</div>
+      <div style="font-size:14px;color:var(--text-light);margin-bottom:14px">Bonus fin de période : 1er (+2), 2e (+1), 3e (+0.5)</div>
+      <div class="tab-switch">
+        <button class="switch-btn active" onclick="switchLbTab('classe')" id="lb-btn-classe">🎓 Ma Classe</button>
+        <button class="switch-btn" onclick="switchLbTab('etab')" id="lb-btn-etab">🏫 Établissement</button>
+      </div>
+      <div id="lb-classe-content"></div>
+      <div id="lb-etab-content" style="display:none"></div>
+    </div>
+
+    <!-- PROFILE TAB -->
+    <div class="tab-content" id="tab-profile">
+      <div class="screen-title">Mon Profil</div>
+      <div class="card" style="text-align:center;padding:24px">
+        <div class="profile-avatar">🎓</div>
+        <div class="profile-name" id="profile-name"></div>
+        <div class="profile-class" id="profile-class"></div>
+        <div class="stat-pills">
+          <div class="stat-pill" style="background:var(--green-light)">
+            <div class="stat-pill-val" style="color:var(--green)" id="profile-points">0</div>
+            <div class="stat-pill-lbl" style="color:var(--green)">Points</div>
+          </div>
+          <div class="stat-pill" style="background:var(--accent-light)">
+            <div class="stat-pill-val" style="color:var(--accent)" id="profile-streak">0</div>
+            <div class="stat-pill-lbl" style="color:var(--accent)">Jours</div>
+          </div>
+          <div class="stat-pill" style="background:var(--info-light)">
+            <div class="stat-pill-val" style="color:var(--info)" id="profile-rank">#—</div>
+            <div class="stat-pill-lbl" style="color:var(--info)">Rang</div>
+          </div>
+        </div>
+      </div>
+      <!-- Rewards -->
+      <div class="section-title">🎁 Récompenses</div>
+      <div class="card" style="cursor:pointer" onclick="convertPoints()">
+        <div class="reward-row">
+          <div class="reward-icon">📝</div>
+          <div class="reward-info">
+            <div class="reward-title">Échanger contre Bonus Note</div>
+            <div class="reward-sub">10 pts → +0.5/20</div>
+          </div>
+          <div class="reward-badge">10 pts</div>
+        </div>
+      </div>
+      <!-- Change PIN -->
+      <div class="section-title">🔐 Compte</div>
+      <div class="card">
+        <div class="setting-row">
+          <div class="setting-left">
+            <span class="setting-icon">👤</span>
+            <div>
+              <div class="setting-label">Identifiant</div>
+              <div class="setting-desc" id="profile-username"></div>
+            </div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="setting-row" onclick="toggleChangePin()" style="cursor:pointer">
+          <div class="setting-left">
+            <span class="setting-icon">🔑</span>
+            <div>
+              <div class="setting-label">Changer mon code</div>
+              <div class="setting-desc">Modifier le code de connexion</div>
+            </div>
+          </div>
+          <span style="color:var(--green);font-weight:700" id="pin-chevron">▶</span>
+        </div>
+        <div id="change-pin-form" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+          <div class="form-group">
+            <label>Code actuel</label>
+            <input type="password" id="current-pin" placeholder="••••">
+          </div>
+          <div class="form-group">
+            <label>Nouveau code (4 chiffres)</label>
+            <input type="password" id="new-pin" placeholder="1234" maxlength="4">
+          </div>
+          <div class="form-group">
+            <label>Confirmer</label>
+            <input type="password" id="confirm-pin" placeholder="1234" maxlength="4">
+          </div>
+          <div class="error-msg" id="pin-error"></div>
+          <button class="btn-primary" onclick="doChangePin()">Valider</button>
+        </div>
+      </div>
+      <!-- About -->
+      <div class="section-title">ℹ️ À propos</div>
+      <div class="card">
+        <div class="setting-row">
+          <div class="setting-left">
+            <span class="setting-icon">📱</span>
+            <div><div class="setting-label">TrashCoin</div><div class="setting-desc">Version 1.0.0</div></div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="setting-row">
+          <div class="setting-left">
+            <span class="setting-icon">🏫</span>
+            <div><div class="setting-label">Lycée Les Méharées</div><div class="setting-desc">Nouakchott, Mauritanie</div></div>
+          </div>
+        </div>
+      </div>
+      <button class="btn-danger" onclick="doLogout()">🚪 Se déconnecter</button>
+    </div>
+  </div>
+
+  <!-- TAB BAR -->
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tab-btn-home" onclick="switchTab('home')">
+      <span class="tab-icon">🏠</span>
+      <span class="tab-label">Accueil</span>
+      <span class="tab-dot"></span>
+    </button>
+    <button class="tab-btn" id="tab-btn-scan" onclick="switchTab('scan')">
+      <span class="tab-icon">📡</span>
+      <span class="tab-label">Scanner</span>
+    </button>
+    <button class="tab-btn" id="tab-btn-leaderboard" onclick="switchTab('leaderboard')">
+      <span class="tab-icon">🏆</span>
+      <span class="tab-label">Classement</span>
+    </button>
+    <button class="tab-btn" id="tab-btn-profile" onclick="switchTab('profile')">
+      <span class="tab-icon">👤</span>
+      <span class="tab-label">Profil</span>
+    </button>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://cuferjmilhosjovbrxjr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_PcLv9mspUaD1K-KYqxMuyA_3HCRvUgc";
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const ECO_FACTS = [
+  { icon: "🌍", fact: "Chaque tonne de papier recyclé sauve 17 arbres et 26 500 litres d'eau.", color: "#1A8A5A" },
+  { icon: "🥤", fact: "Une bouteille plastique met 450 ans à se décomposer dans la nature.", color: "#E05252" },
+  { icon: "⚡", fact: "Recycler une canette d'aluminium économise 95% de l'énergie nécessaire.", color: "#F4B942" },
+  { icon: "🐠", fact: "8 millions de tonnes de plastique finissent dans les océans chaque année.", color: "#3B82F6" },
+  { icon: "♻️", fact: "Le verre peut être recyclé à l'infini sans perdre en qualité.", color: "#8B5CF6" },
+  { icon: "🌿", fact: "Le compostage des déchets organiques réduit les émissions de méthane de 50%.", color: "#059669" },
+  { icon: "📱", fact: "Un smartphone contient plus de 60 matériaux différents, dont des métaux rares.", color: "#6366F1" },
+  { icon: "💧", fact: "Recycler 1 kg de plastique économise 2 kg de CO₂ dans l'atmosphère.", color: "#0EA5E9" },
+];
+
+let currentUser = null;
+let usersDB = [];
+let factIndex = 0;
+let factInterval = null;
+let scanStatus = 'idle';
+
+function getTodayStr() { return new Date().toISOString().split("T")[0]; }
+function getStreakEmoji(s) { return s>=30?"🔥":s>=14?"⚡":s>=7?"✨":s>=3?"🌱":"💧"; }
+function getStreakLabel(s) { return s>=30?"Légendaire":s>=14?"En feu !":s>=7?"Super !":s>=3?"Bien parti":"Commence !"; }
+
+function showToast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast', 3000);
+}
+
+async function loadAllUsers() {
+  const { data } = await sb.from('eleves').select('*');
+  if (data) usersDB = data;
+}
+
+// SPLASH
+setTimeout(() => {
+  document.getElementById('splash').classList.add('hide');
+  document.getElementById('login-screen').classList.add('active');
+  const saved = localStorage.getItem('tc_user');
+  if (saved) {
+    const d = JSON.parse(saved);
+    document.getElementById('login-username').value = d.username || '';
+    document.getElementById('login-pin').value = d.pin || '';
+    document.getElementById('remember-me').checked = true;
+  }
+}, 2000);
+
+async function doLogin() {
+  const username = document.getElementById('login-username').value.trim().toLowerCase();
+  const pin = document.getElementById('login-pin').value.trim();
+  const btn = document.getElementById('login-btn');
+  const errEl = document.getElementById('login-error');
+  errEl.textContent = '';
+  if (!username || !pin) { errEl.textContent = 'Remplis tous les champs.'; return; }
+  btn.disabled = true;
+  btn.textContent = 'Connexion...';
+  try {
+    const { data: user, error } = await sb.from('eleves').select('*').eq('username', username).single();
+    if (error || !user) { errEl.textContent = "Nom d'utilisateur incorrect."; return; }
+    if (user.password !== pin) { errEl.textContent = "Code PIN incorrect."; return; }
+    if (document.getElementById('remember-me').checked) {
+      localStorage.setItem('tc_user', JSON.stringify({ username, pin }));
+    } else {
+      localStorage.removeItem('tc_user');
+    }
+    currentUser = user;
+    await loadAllUsers();
+    if (!user.haschangedpassword) {
+      showSetupScreen();
+    } else {
+      showMainApp();
+    }
+  } catch(e) {
+    errEl.textContent = 'Erreur de connexion.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Se connecter';
+  }
+}
+
+function showSetupScreen() {
+  document.getElementById('login-screen').classList.remove('active');
+  document.getElementById('setup-screen').classList.add('active');
+  document.getElementById('setup-firstname').textContent = currentUser.nom.split(' ')[0];
+  document.getElementById('setup-default-pin').textContent = currentUser.password;
+}
+
+async function doSetupPin() {
+  const np = document.getElementById('setup-new-pin').value.trim();
+  const cp = document.getElementById('setup-confirm-pin').value.trim();
+  const err = document.getElementById('setup-error');
+  err.textContent = '';
+  if (!/^\d{4}$/.test(np)) { err.textContent = 'Le code doit faire exactement 4 chiffres.'; return; }
+  if (np !== cp) { err.textContent = 'Les codes ne correspondent pas.'; return; }
+  try {
+    const { data, error } = await sb.from('eleves').update({ password: np, haschangedpassword: true }).eq('id', currentUser.id).select().single();
+    if (error) { err.textContent = 'Erreur de sauvegarde.'; return; }
+    currentUser = data;
+    usersDB = usersDB.map(u => u.id === data.id ? data : u);
+    showToast('Code enregistré ! ✅', 'success');
+    document.getElementById('setup-screen').classList.remove('active');
+    showMainApp();
+  } catch(e) { err.textContent = 'Erreur réseau.'; }
+}
+
+function showMainApp() {
+  document.getElementById('login-screen').classList.remove('active');
+  document.getElementById('setup-screen').classList.remove('active');
+  document.getElementById('main-screen').classList.add('active');
+  refreshHomeTab();
+  refreshProfileTab();
+  refreshScanCard();
+  startEcoFacts();
+  switchTab('home');
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.querySelector('.tab-dot') && b.querySelector('.tab-dot').remove(); });
+  document.getElementById('tab-' + tab).classList.add('active');
+  const btn = document.getElementById('tab-btn-' + tab);
+  btn.classList.add('active');
+  const dot = document.createElement('span');
+  dot.className = 'tab-dot';
+  btn.appendChild(dot);
+  if (tab === 'leaderboard') refreshLeaderboard();
+}
+
+function refreshHomeTab() {
+  if (!currentUser) return;
+  const u = currentUser;
+  document.getElementById('home-firstname').textContent = u.nom.split(' ')[0];
+  document.getElementById('home-class').textContent = u.classe;
+  document.getElementById('home-points').textContent = u.points || 0;
+  const sorted = [...usersDB].sort((a,b) => (b.points||0) - (a.points||0));
+  const rank = sorted.findIndex(x => x.id === u.id) + 1;
+  document.getElementById('home-rank').textContent = `Classement actuel : #${rank}`;
+  document.getElementById('home-deposits').textContent = (u.history||[]).length;
+  document.getElementById('home-co2').textContent = (Math.floor((u.points||0)*0.05*10)/10) + ' kg';
+  // Streak
+  const streak = u.streak || 0;
+  document.getElementById('streak-count').textContent = streak;
+  document.getElementById('streak-title').textContent = getStreakEmoji(streak) + ' Série du jour';
+  document.getElementById('streak-label').textContent = getStreakLabel(streak);
+  const days = ['L','M','M','J','V','S','D'];
+  const filled = streak % 7 || (streak > 0 && streak % 7 === 0 ? 7 : 0);
+  const dotsEl = document.getElementById('streak-dots');
+  dotsEl.innerHTML = days.map((d,i) => `<div class="streak-dot-wrap"><div class="streak-dot ${i<filled?'filled':''}"></div><div class="streak-dot-label">${d}</div></div>`).join('');
+}
+
+function refreshScanCard() {
+  if (!currentUser) return;
+  const u = currentUser;
+  document.getElementById('card-name').textContent = u.nom;
+  document.getElementById('card-class').textContent = u.classe;
+  document.getElementById('card-pts').textContent = u.points || 0;
+  document.getElementById('card-id').textContent = (u.id||'').replace('_',' ');
+  document.getElementById('card-emoji').textContent = u.cardEmoji || '♻️';
+}
+
+function refreshProfileTab() {
+  if (!currentUser) return;
+  const u = currentUser;
+  document.getElementById('profile-name').textContent = u.nom;
+  document.getElementById('profile-class').textContent = u.classe;
+  document.getElementById('profile-points').textContent = u.points || 0;
+  document.getElementById('profile-streak').textContent = u.streak || 0;
+  document.getElementById('profile-username').textContent = u.username;
+  const sorted = [...usersDB].sort((a,b) => (b.points||0) - (a.points||0));
+  const rank = sorted.findIndex(x => x.id === u.id) + 1;
+  document.getElementById('profile-rank').textContent = '#' + rank;
+}
+
+function startEcoFacts() {
+  if (factInterval) clearInterval(factInterval);
+  renderEcoFact();
+  factInterval = setInterval(() => {
+    factIndex = (factIndex + 1) % ECO_FACTS.length;
+    renderEcoFact();
+  }, 6000);
+}
+
+function renderEcoFact() {
+  const f = ECO_FACTS[factIndex];
+  document.getElementById('eco-icon').textContent = f.icon;
+  document.getElementById('eco-text').textContent = f.fact;
+  document.getElementById('eco-fact-title').style.color = f.color;
+  const dots = document.getElementById('eco-dots');
+  dots.innerHTML = ECO_FACTS.map((_,i) => `<div class="page-dot ${i===factIndex?'active':''}"></div>`).join('');
+}
+
+// SCAN
+let pollInterval = null;
+let scanTimeout = null;
+
+async function initiateScan() {
+  // Met pending: true dans Supabase pour cet élève
+  const { error } = await sb.from('eleves').update({ pending: true }).eq('id', currentUser.id);
+  if (error) { showToast('Erreur de connexion', 'error'); return; }
+
+  scanStatus = 'waiting';
+  document.getElementById('scan-area').className = 'scan-area waiting';
+  document.getElementById('scan-state-idle').style.display = 'none';
+  document.getElementById('scan-state-waiting').style.display = 'flex';
+  document.getElementById('scan-state-scanning').style.display = 'none';
+  document.getElementById('scan-state-result').style.display = 'none';
+  document.getElementById('scan-start-btn').style.display = 'none';
+  document.getElementById('scan-msg-waiting').textContent = 'Jette ton déchet dans la poubelle... 🗑️';
+
+  // Poll Supabase toutes les 2 secondes pour voir si l'Arduino a validé
+  pollInterval = setInterval(async () => {
+    const { data } = await sb.from('eleves').select('points, pending, streak, lastscandate').eq('id', currentUser.id).single();
+    if (data && data.pending === false && data.points > (currentUser.points || 0)) {
+      clearInterval(pollInterval);
+      clearTimeout(scanTimeout);
+      // L'Arduino a ajouté le point !
+      const { data: fresh } = await sb.from('eleves').select('*').eq('id', currentUser.id).single();
+      if (fresh) {
+        currentUser = fresh;
+        usersDB = usersDB.map(x => x.id === fresh.id ? fresh : x);
+      }
+      showResult(true, `✅ Déchet validé ! +1 TrashCoin ! Total : ${data.points} pts`);
+      refreshHomeTab();
+      refreshScanCard();
+      refreshProfileTab();
+      showToast('🎉 +1 point !', 'success');
+      setTimeout(resetScan, 3500);
+    }
+  }, 2000);
+
+  // Timeout 30 secondes — annule si rien détecté
+  scanTimeout = setTimeout(async () => {
+    clearInterval(pollInterval);
+    await sb.from('eleves').update({ pending: false }).eq('id', currentUser.id);
+    showResult(false, '⏱️ Temps écoulé ! Aucun déchet détecté.');
+    setTimeout(resetScan, 3000);
+  }, 30000);
+}
+
+function showResult(success, msg) {
+  document.getElementById('scan-state-waiting').style.display = 'none';
+  document.getElementById('scan-state-scanning').style.display = 'none';
+  document.getElementById('scan-state-result').style.display = 'flex';
+  document.getElementById('scan-start-btn').style.display = 'block';
+  document.getElementById('scan-area').className = 'scan-area ' + (success ? 'success' : 'error');
+  document.getElementById('result-icon').textContent = success ? '🎉' : '❌';
+  document.getElementById('result-msg').textContent = msg;
+  document.getElementById('result-msg').style.color = success ? 'var(--green)' : 'var(--danger)';
+  document.getElementById('result-sub').textContent = '';
+}
+
+function resetScan() {
+  if (pollInterval) clearInterval(pollInterval);
+  if (scanTimeout) clearTimeout(scanTimeout);
+  scanStatus = 'idle';
+  document.getElementById('scan-area').className = 'scan-area';
+  document.getElementById('scan-state-idle').style.display = 'block';
+  document.getElementById('scan-state-waiting').style.display = 'none';
+  document.getElementById('scan-state-scanning').style.display = 'none';
+  document.getElementById('scan-state-result').style.display = 'none';
+  document.getElementById('scan-start-btn').style.display = 'block';
+}
+
+function handleSensorDetected() {}
+
+// LEADERBOARD
+function switchLbTab(tab) {
+  document.getElementById('lb-btn-classe').className = 'switch-btn' + (tab==='classe'?' active':'');
+  document.getElementById('lb-btn-etab').className = 'switch-btn' + (tab==='etab'?' active':'');
+  document.getElementById('lb-classe-content').style.display = tab==='classe'?'block':'none';
+  document.getElementById('lb-etab-content').style.display = tab==='etab'?'block':'none';
+}
+
+function refreshLeaderboard() {
+  const sorted = [...usersDB].filter(u => u.classe === currentUser.classe).sort((a,b)=>(b.points||0)-(a.points||0));
+  const getRankColor = i => i===0?'#F4B942':i===1?'#B0BEC5':i===2?'#C4845A':'#8FA99A';
+  const getRankIcon = i => i===0?'🥇':i===1?'🥈':i===2?'🥉':`#${i+1}`;
+  let html = '';
+  if (sorted.length >= 3) {
+    const order = [sorted[1], sorted[0], sorted[2]];
+    const heights = [80, 110, 60];
+    const realRanks = [1, 0, 2];
+    html += `<div class="podium">`;
+    order.forEach((u, pi) => {
+      const rr = realRanks[pi];
+      const bonus = rr===0?'+2':rr===1?'+1':'+0.5';
+      const isMe = u.id === currentUser.id;
+      html += `<div class="podium-item">
+        <div style="font-size:26px">${getRankIcon(rr)}</div>
+        <div class="podium-name" style="${isMe?'color:var(--green)':''}">${u.nom.split(' ')[0]}</div>
+        <div class="podium-pts">${u.points||0} pts</div>
+        <div class="podium-block" style="height:${heights[pi]}px;background:${getRankColor(rr)}33">
+          <span style="font-size:16px;font-weight:700;color:${getRankColor(rr)}">${bonus}</span>
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  html += `<div class="section-title">Classement — ${currentUser.classe}</div>`;
+  sorted.forEach((u, i) => {
+    const isMe = u.id === currentUser.id;
+    html += `<div class="leader-row ${isMe?'me':''}">
+      <div class="rank-circle" style="background:${getRankColor(i)}22;color:${getRankColor(i)};font-size:${i<3?'16':'14'}px">${getRankIcon(i)}</div>
+      <div class="leader-info">
+        <div class="leader-name" style="${isMe?'color:var(--green)':''}">${u.nom} ${isMe?'(Toi)':''}</div>
+        <div class="leader-streak">🔥 Série : ${u.streak||0}j</div>
+      </div>
+      <div style="text-align:right">
+        <div class="leader-pts">${u.points||0}</div>
+        <div class="leader-pts-label">points</div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('lb-classe-content').innerHTML = html;
+
+  const etabData = [
+    { classe: "2nde Opaline", total: usersDB.filter(u=>u.classe==="2nde Opaline").reduce((s,u)=>s+(u.points||0),0), count: 27 },
+    { classe: "2nde Saphir", total: 142, count: 25 },
+    { classe: "1ère Topaze", total: 98, count: 24 },
+    { classe: "1ère Rubis", total: 76, count: 26 },
+    { classe: "Terminale Jade", total: 55, count: 23 },
+  ].sort((a,b)=>b.total-a.total);
+  let etabHtml = `<div class="section-title">Classes — Lycée Les Méharées</div>`;
+  etabData.forEach((cls, i) => {
+    const isMe = cls.classe === currentUser.classe;
+    const avg = (cls.total/cls.count).toFixed(1);
+    etabHtml += `<div class="leader-row ${isMe?'me':''}">
+      <div class="rank-circle" style="background:${getRankColor(i)}22;color:${getRankColor(i)};font-size:${i<3?'16':'14'}px">${getRankIcon(i)}</div>
+      <div class="leader-info">
+        <div class="leader-name" style="${isMe?'color:var(--green)':''}">${cls.classe} ${isMe?'⭐':''}</div>
+        <div class="leader-streak">Moy. ${avg} pts · ${cls.count} élèves</div>
+      </div>
+      <div style="text-align:right">
+        <div class="leader-pts">${cls.total}</div>
+        <div class="leader-pts-label">pts total</div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('lb-etab-content').innerHTML = etabHtml;
+}
+
+// PROFILE
+function toggleChangePin() {
+  const f = document.getElementById('change-pin-form');
+  const c = document.getElementById('pin-chevron');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+  c.textContent = f.style.display === 'none' ? '▶' : '▲';
+}
+
+async function doChangePin() {
+  const cp = document.getElementById('current-pin').value;
+  const np = document.getElementById('new-pin').value;
+  const cfp = document.getElementById('confirm-pin').value;
+  const err = document.getElementById('pin-error');
+  err.textContent = '';
+  if (cp !== currentUser.password) { err.textContent = 'Code actuel incorrect.'; return; }
+  if (!/^\d{4}$/.test(np)) { err.textContent = 'Le nouveau code doit faire exactement 4 chiffres.'; return; }
+  if (np !== cfp) { err.textContent = 'Les codes ne correspondent pas.'; return; }
+  const { data, error } = await sb.from('eleves').update({ password: np }).eq('id', currentUser.id).select().single();
+  if (data) {
+    currentUser = data;
+    showToast('Code modifié avec succès ✅', 'success');
+    toggleChangePin();
+  } else {
+    err.textContent = 'Erreur lors de la sauvegarde.';
+  }
+}
+
+function convertPoints() {
+  if ((currentUser.points||0) < 10) { showToast('Il te faut au moins 10 points !', 'error'); return; }
+  if (confirm('Échanger 10 points contre un bonus de note (+0.5/20) ?')) {
+    sb.from('eleves').update({ points: (currentUser.points||0) - 10 }).eq('id', currentUser.id).select().single().then(({data}) => {
+      if (data) {
+        currentUser = data;
+        usersDB = usersDB.map(u => u.id === data.id ? data : u);
+        refreshHomeTab();
+        refreshProfileTab();
+        showToast('10 points échangés contre +0.5/20 ! 🎁', 'success');
+      }
+    });
+  }
+}
+
+function doLogout() {
+  currentUser = null;
+  usersDB = [];
+  if (factInterval) clearInterval(factInterval);
+  document.getElementById('main-screen').classList.remove('active');
+  document.getElementById('login-screen').classList.add('active');
+  document.getElementById('login-pin').value = '';
+  document.getElementById('login-error').textContent = '';
+  resetScan();
+}
+
+// Allow click on scan-state-idle
+document.getElementById('scan-state-idle').style.cursor = 'pointer';
+document.getElementById('scan-state-idle').onclick = initiateScan;
+async function cancelScan() {
+  if (pollInterval) clearInterval(pollInterval);
+  if (scanTimeout) clearTimeout(scanTimeout);
+  await sb.from('eleves').update({ pending: false }).eq('id', currentUser.id);
+  resetScan();
+}
+</script>
+</body>
+</html>
